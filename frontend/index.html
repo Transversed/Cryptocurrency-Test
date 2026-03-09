@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CryptoCoin — Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <h1><span class="logo">₿</span> CryptoCoin</h1>
+      <div class="node-info">
+        <span id="nodeUrl">–</span>
+        <span class="badge" id="heightBadge">Block #0</span>
+        <span class="badge peers" id="peersBadge">0 pairs</span>
+        <input id="apiBase" type="text" value="http://localhost:8000" placeholder="http://localhost:8000" />
+        <button onclick="setNode()">Connecter</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('wallet')">Wallet</button>
+      <button class="tab" onclick="showTab('transaction')">Transaction</button>
+      <button class="tab" onclick="showTab('mine')">Miner</button>
+      <button class="tab" onclick="showTab('chain')">Blockchain</button>
+      <button class="tab" onclick="showTab('chain-visual')">Chain</button>
+      <button class="tab" onclick="showTab('state')">État</button>
+      <button class="tab" onclick="showTab('peers')">Pairs P2P</button>
+    </div>
+
+    <!-- ============================================================ WALLET -->
+    <section id="tab-wallet" class="tab-content active">
+      <h2>Gestion du Wallet</h2>
+      <button class="btn-primary" onclick="generateWallet()">Générer un nouveau wallet</button>
+
+      <div id="walletResult" class="card hidden">
+        <h3>Nouveau wallet créé</h3>
+        <div class="field-row">
+          <label>Clé privée</label>
+          <input type="text" id="wPriv" readonly />
+          <button onclick="copyField('wPriv')">Copier</button>
+        </div>
+        <div class="field-row">
+          <label>Clé publique</label>
+          <input type="text" id="wPub" readonly />
+        </div>
+        <div class="field-row">
+          <label>Adresse</label>
+          <input type="text" id="wAddr" readonly />
+          <button onclick="copyField('wAddr')">Copier</button>
+        </div>
+        <p class="warning">⚠ Conservez votre clé privée — elle n'est pas stockée sur le serveur !</p>
+      </div>
+
+      <div class="card">
+        <h3>Vérifier un solde</h3>
+        <div class="field-row">
+          <label>Adresse</label>
+          <input type="text" id="balAddr" placeholder="CCxxxx..." />
+          <button onclick="checkBalance()">Vérifier</button>
+        </div>
+        <div id="balResult" class="result hidden"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================= TRANSACTION -->
+    <section id="tab-transaction" class="tab-content">
+      <h2>Envoyer une transaction</h2>
+      <div class="card">
+        <div class="field-row">
+          <label>Clé privée (expéditeur)</label>
+          <input type="text" id="txPriv" placeholder="Coller votre clé privée" />
+        </div>
+        <div class="field-row">
+          <label>Adresse destinataire</label>
+          <input type="text" id="txReceiver" placeholder="CCxxxx..." />
+        </div>
+        <div class="field-row">
+          <label>Montant</label>
+          <input type="number" id="txAmount" placeholder="10" min="0" step="any" />
+        </div>
+        <button class="btn-primary" onclick="sendTransaction()">Signer et envoyer</button>
+        <div id="txResult" class="result hidden"></div>
+      </div>
+
+      <div class="card">
+        <h3>Mempool <span class="badge" id="mempoolCount">0</span></h3>
+        <button onclick="refreshMempool()">Actualiser</button>
+        <div id="mempoolList" class="tx-list"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================== MINE -->
+    <section id="tab-mine" class="tab-content">
+      <h2>Miner un bloc</h2>
+      <div class="card">
+        <div class="field-row">
+          <label>Adresse du mineur (récompense)</label>
+          <input type="text" id="minerAddr" placeholder="CCxxxx..." />
+        </div>
+        <button class="btn-primary" id="mineBtn" onclick="mineBlock()">Miner (PoW)</button>
+        <div id="mineResult" class="result hidden"></div>
+      </div>
+
+      <div id="mineBlocksView" class="mine-blocks-view hidden">
+        <div class="mine-block-panel">
+          <div class="mine-block-label">Bloc précédent</div>
+          <div id="minePrevBlock" class="mine-block-card prev"></div>
+        </div>
+        <div class="mine-connector">
+          <div class="mine-arrow-line"></div>
+          <div class="mine-arrow-head">▶</div>
+        </div>
+        <div class="mine-block-panel">
+          <div class="mine-block-label new-label">Nouveau bloc miné</div>
+          <div id="mineNewBlock" class="mine-block-card new-block"></div>
+        </div>
+      </div>
+
+      <div class="card info-box">
+        <strong>Comment ça marche ?</strong>
+        <p>Le nœud prend toutes les transactions en attente dans le mempool, y ajoute une transaction <em>coinbase</em> (récompense de minage) et résout un puzzle Proof-of-Work : trouver un <em>nonce</em> tel que SHA-256(en-tête) commence par N zéros (difficulté = 3).</p>
+      </div>
+    </section>
+
+    <!-- =========================================================== CHAIN -->
+    <section id="tab-chain" class="tab-content">
+      <h2>Blockchain</h2>
+      <button onclick="refreshChain()">Actualiser</button>
+      <div id="chainList" class="chain-list"></div>
+    </section>
+
+    <!-- =========================================================== CHAIN VISUAL -->
+    <section id="tab-chain-visual" class="tab-content">
+      <h2>Chain</h2>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <button onclick="refreshChainVisual()">Actualiser</button>
+        <span style="color:var(--muted);font-size:12px">Les blocs sont liés par leur hash — du genesis (gauche) au plus récent (droite)</span>
+      </div>
+      <div class="chain-visual-scroll">
+        <div id="chainVisual" class="chain-visual"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================== STATE -->
+    <section id="tab-state" class="tab-content">
+      <h2>État global (soldes)</h2>
+      <button onclick="refreshState()">Actualiser</button>
+      <div id="stateTable" class="state-table"></div>
+    </section>
+
+    <!-- =========================================================== PEERS -->
+    <section id="tab-peers" class="tab-content">
+      <h2>Réseau P2P</h2>
+      <div class="card">
+        <h3>Connecter un pair</h3>
+        <div class="field-row">
+          <label>URL WebSocket</label>
+          <input type="text" id="peerUrl" placeholder="ws://localhost:8001/ws" />
+          <button onclick="connectPeer()">Connecter</button>
+        </div>
+        <div id="peerResult" class="result hidden"></div>
+      </div>
+      <button onclick="refreshPeers()">Actualiser</button>
+      <div id="peersList" class="peers-list"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
